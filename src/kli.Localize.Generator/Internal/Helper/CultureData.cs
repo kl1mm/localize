@@ -23,20 +23,28 @@ namespace kli.Localize.Generator.Internal.Helper
         
         private static CultureData ResolveCulture(string neutralCulture, AdditionalText additionalText, ITranslationReader translationReader)
         {
-            var cultureId = Path.GetFileNameWithoutExtension(additionalText.Path).Split('_').Skip(1).LastOrDefault();
+            var cultureId = GetCultureId(additionalText.Path);
 
-            if (cultureId == neutralCulture)
+            if (string.Equals(cultureId, neutralCulture, StringComparison.OrdinalIgnoreCase))
                 cultureId = InvariantKeyName;
-            
+
             return new()
             {
-                Key = cultureId, 
-                NormalizedKey = NormalizeCultureIdentifier(cultureId), 
+                Key = cultureId,
+                NormalizedKey = NormalizeCultureIdentifier(cultureId),
                 Translations = translationReader.Read(additionalText)
             };
         }
 
+        /// <summary>The culture suffix of the file name, e.g. <c>de-DE</c> for <c>Texts_de-DE.json</c>.</summary>
+        public static string GetCultureId(string path)
+        {
+            var fileName = Path.GetFileNameWithoutExtension(path);
+            return fileName.Substring(fileName.LastIndexOf('_') + 1);
+        }
+
+        /// <summary>Field name for the culture; escapes keywords such as <c>is</c> (Icelandic) or <c>as</c> (Assamese).</summary>
         private static string NormalizeCultureIdentifier(string cultureId)
-            => cultureId.ToLower().Replace('-', '_');
+            => IdentifierHelper.ToIdentifier(cultureId.ToLowerInvariant().Replace('-', '_'));
     }
 }

@@ -28,13 +28,14 @@ namespace kli.Localize.Generator.Internal.Helper
         {
             if (optionsProvider.GetOptions(originFile).TryGetValue($"build_metadata.{LocalizePropertyName}.{MetaDataClassName}", out var className) && !string.IsNullOrWhiteSpace(className))
                 return className;
-            return PathHelper.FileNameWithoutCulture(originFile.Path);
+            return IdentifierHelper.ToIdentifier(PathHelper.FileNameWithoutCulture(originFile.Path));
         }
 
         public string ResolveFileName() => Path.GetFileName(originFile.Path);
-        
-        public string ResolveGeneratedFileName() 
-            => $"{this.ResolveGeneratedClassName()}.g.cs";
+
+        /// <summary>Namespace and class name keep the hint name unique for equally named files in different folders.</summary>
+        public string ResolveGeneratedFileName()
+            => $"{this.ResolveNamespace()}.{this.ResolveGeneratedClassName()}.g.cs".Replace("@", string.Empty);
 
         public string ResolveNamespace()
         {
@@ -49,9 +50,14 @@ namespace kli.Localize.Generator.Internal.Helper
             {
                 var fromPath = this.EnsurePathEndsWithDirectorySeparator(projectDir);
                 var toPath = this.EnsurePathEndsWithDirectorySeparator(Path.GetDirectoryName(originFile.Path));
-                var relativPath = this.GetRelativePath(fromPath, toPath);
+                var relativePath = this.GetRelativePath(fromPath, toPath);
+                var folders = relativePath.Split([Path.DirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries);
 
-                return $"{rootNamespace}.{relativPath.Replace(Path.DirectorySeparatorChar, '.')}".TrimEnd('.');
+                // files outside of the project directory get the root namespace
+                if (folders.Length == 0 || Array.Exists(folders, static folder => folder == ".."))
+                    return rootNamespace;
+
+                return $"{rootNamespace}.{string.Join(".", Array.ConvertAll(folders, IdentifierHelper.ToNamespace))}";
             }
 
             return rootNamespace;

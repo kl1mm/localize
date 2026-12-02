@@ -28,9 +28,28 @@ namespace kli.Localize.Generator.Internal.Helper
         public static void ReportInvalidTokenType(this Action<Diagnostic> reporter, string filePath, JsonTextReader reader)
         {
             var message = $"Json property value must be an object or a string: '{reader.TokenType} - {reader.Value} ({reader.ValueType})'";
-            reporter.Report(3, message, filePath, 
+            reporter.Report(3, message, filePath,
                 new LinePosition(reader.LineNumber-1, reader.LinePosition), DiagnosticSeverity.Warning);
         }
+
+        public static void ReportMissingCultureSuffix(this Action<Diagnostic> reporter, string filePath)
+            => reporter.Report(5,
+                $"The file name of \"{Path.GetFileName(filePath)}\" has no culture suffix; name it like \"{Path.GetFileNameWithoutExtension(filePath)}_de{Path.GetExtension(filePath)}\". No code was generated for it.",
+                filePath, new LinePosition(0, 0), DiagnosticSeverity.Error);
+
+        public static void ReportMissingNeutralCultureFile(this Action<Diagnostic> reporter, string filePath, string neutralCulture)
+            => reporter.Report(6,
+                $"There is no file for the neutral culture '{neutralCulture}' next to \"{Path.GetFileName(filePath)}\" (expected \"{PathHelper.FileNameWithoutCulture(filePath)}_{neutralCulture}{Path.GetExtension(filePath)}\"). No code was generated for it.",
+                filePath, new LinePosition(0, 0), DiagnosticSeverity.Error);
+
+        public static void ReportDuplicateKey(this Action<Diagnostic> reporter, string filePath, JsonTextReader reader, string key)
+            => reporter.Report(7, $"Json property key '{key}' is defined more than once; the last value is used", filePath,
+                new LinePosition(reader.LineNumber - 1, reader.LinePosition), DiagnosticSeverity.Warning);
+
+        public static void ReportReservedKey(this Action<Diagnostic> reporter, string filePath, string key, string className)
+            => reporter.Report(8,
+                $"Json property key '{key}' collides with a member of the generated class '{className}'; no property was generated, use GetString(\"{key}\") instead",
+                filePath, new LinePosition(0, 0), DiagnosticSeverity.Warning);
 
         private static void Report(this Action<Diagnostic> reporter, int id, string message)
         {

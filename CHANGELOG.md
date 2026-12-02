@@ -5,7 +5,27 @@
 #### BREAKING - Requires the .NET 10 SDK
 The generator is now built against Roslyn 5.0 (`Microsoft.CodeAnalysis.CSharp` 5.0.0), which ships with the
 .NET 10 SDK. Older compilers (e.g. the .NET 8/9 SDK) no longer load the generator; use version 2.x there.
-The generated code itself is unchanged and still works for all target frameworks.
+The generated code still works for all target frameworks.
+
+#### BREAKING - `GetAll` returns a read-only dictionary
+`GetAll(cultureInfo)` now returns `IReadOnlyDictionary<string, string>`. Before, it returned the internal
+dictionary, so callers could modify (e.g. `Clear()`) the translations of the whole process.
+
+#### Fixed
+- Works with `InvariantGlobalization`: translations are looked up by culture name; the generated code no longer
+  creates `CultureInfo` instances, which threw a `TypeInitializationException` in invariant mode.
+- Equally named files in different folders (e.g. `Feature1/Texts_de.json`, `Feature2/Texts_de.json`) generate
+  separate classes instead of crashing the generator.
+- Folder and file names that are no valid C# identifiers (`my-texts/`, `2024/`, `my-locale_de.json`) are converted
+  (`my_texts`, `_2024`, `my_locale`) instead of generating code that does not compile.
+- Values are escaped correctly (e.g. ` `, control characters); doc comments are XML-safe.
+- Cultures whose name is a C# keyword (`is` - Icelandic, `as` - Assamese) compile.
+- The generator no longer crashes but reports a diagnostic:
+  - `SGL0005` (error): file name without culture suffix (e.g. `Texts.json`)
+  - `SGL0006` (error): no file for the `NeutralCulture`
+  - `SGL0007` (warning): duplicate json key - the last value is used
+  - `SGL0008` (warning): json key collides with a generated member (`GetString`, `GetAll`, the class name, …) -
+    no property is generated, the value is available via `GetString`
 
 #### Maintenance
 - The generator references `Microsoft.CodeAnalysis.CSharp` instead of `Microsoft.CodeAnalysis.CSharp.Workspaces`

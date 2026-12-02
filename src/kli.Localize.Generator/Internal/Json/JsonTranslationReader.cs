@@ -38,7 +38,7 @@ namespace kli.Localize.Generator.Internal.Json
                         HandleStartObject(reader, hierachy, propertyName);
                         break;
                     case JsonToken.PropertyName:
-                        this.HandleProperty(filePath, reader, ref propertyName);
+                        this.HandleProperty(filePath, reader, hierachy.Peek(), ref propertyName);
                         break;
                     case JsonToken.String:
                         hierachy.Peek().Add(propertyName, reader.Value!.ToString());
@@ -66,16 +66,21 @@ namespace kli.Localize.Generator.Internal.Json
                 hierarchy.Pop();
         }
 
-        private void HandleProperty(string filePath, JsonTextReader reader, ref string propertyName)
+        private void HandleProperty(string filePath, JsonTextReader reader, TranslationData current, ref string propertyName)
         {
             var identifier = reader.Value!.ToString();
             if (!this.IsValidIdentifier(identifier))
             {
                 reportDiagnostic.ReportInvalidKey(filePath, reader);
                 reader.Skip();
+                return;
             }
-            else
-                propertyName = identifier;
+
+            // duplicate keys: the last value wins (like most JSON readers do)
+            if (current.Remove(identifier))
+                reportDiagnostic.ReportDuplicateKey(filePath, reader, identifier);
+
+            propertyName = identifier;
         }
 
         private static void HandleStartObject(JsonTextReader reader, Stack<TranslationData> hierachie, string propertyName)
