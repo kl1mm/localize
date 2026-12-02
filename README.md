@@ -16,6 +16,8 @@ Add a [Nuget package](https://www.nuget.org/packages/kli.Localize/) reference to
 
 `<PackageReference Include="kli.Localize" Version="<version>" />`
 
+_Requires the .NET 10 SDK or newer (Roslyn 5.0) from version 3.0 on. Use version 2.x for older SDKs._
+
 ### Create \*.json files for your localized texts.
 
 Example:

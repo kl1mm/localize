@@ -1,5 +1,17 @@
 # Version Changes
 
+### From version 3.0
+
+#### BREAKING - Requires the .NET 10 SDK
+The generator is now built against Roslyn 5.0 (`Microsoft.CodeAnalysis.CSharp` 5.0.0), which ships with the
+.NET 10 SDK. Older compilers (e.g. the .NET 8/9 SDK) no longer load the generator; use version 2.x there.
+The generated code itself is unchanged and still works for all target frameworks.
+
+#### Maintenance
+- The generator references `Microsoft.CodeAnalysis.CSharp` instead of `Microsoft.CodeAnalysis.CSharp.Workspaces`
+- Tests run on .NET 11 with xunit v3 (Microsoft.Testing.Platform)
+- Central package management (`Directory.Packages.props`) and shared `Directory.Build.props`
+
 ### From version 2.0
 
 #### Added `GetString` on nested sections
