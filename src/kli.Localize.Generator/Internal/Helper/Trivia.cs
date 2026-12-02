@@ -4,9 +4,13 @@ using Microsoft.CodeAnalysis.CSharp;
 namespace kli.Localize.Generator.Internal.Helper;
 internal static class Trivia
 {
-    internal static SyntaxTrivia CreateClassHeader(string fileName) => SyntaxFactory.Comment($"///<summary>Localizations from \"{fileName}\"</summary>");
-    internal static SyntaxTrivia CreateNestedClassHeader(string fileName, string nestedPath) => SyntaxFactory.Comment($"///<summary>Localizations for \"{StringHelper.Keys.ReplaceSeparator(nestedPath, ".")}\" from \"{fileName}\"</summary>");
-    internal static SyntaxTrivia CreateMemberHeader(string value) => SyntaxFactory.Comment($"///<summary>Similar to: {StringHelper.EscapeValue(value)}</summary>");
+    internal static SyntaxTrivia CreateClassHeader(string fileName) => SyntaxFactory.Comment($"///<summary>Localizations from \"{Xml(fileName)}\"</summary>");
+    internal static SyntaxTrivia CreateNestedClassHeader(string fileName, string nestedPath) => SyntaxFactory.Comment($"///<summary>Localizations for \"{StringHelper.Keys.ReplaceSeparator(nestedPath, ".")}\" from \"{Xml(fileName)}\"</summary>");
+
+    /// <summary>Shows the value escaped like a C# string (single line) and XML-safe (<c>&lt; &gt; &amp;</c>).</summary>
+    internal static SyntaxTrivia CreateMemberHeader(string value) => SyntaxFactory.Comment($"///<summary>Similar to: {Xml(SymbolDisplay.FormatLiteral(value, quote: false))}</summary>");
+
+    private static string Xml(string text) => text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;");
     internal static SyntaxTrivia[] CreateGetAllDocCommentTrivia() =>
     [
         SyntaxFactory.Comment("/// <summary>"), 

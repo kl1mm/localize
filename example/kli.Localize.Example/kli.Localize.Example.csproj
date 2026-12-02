@@ -2,11 +2,11 @@
 
     <PropertyGroup>
         <OutputType>Exe</OutputType>
-        <TargetFramework>net8.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
     </PropertyGroup>
 
     <ItemGroup>
-        <PackageReference Include="kli.Localize" Version="2.0.4" />
+        <PackageReference Include="kli.Localize" />
 
         <Localize Include="Localizations\Locale_*.json" ClassName="MyLocale" NeutralCulture="de" />
     </ItemGroup>

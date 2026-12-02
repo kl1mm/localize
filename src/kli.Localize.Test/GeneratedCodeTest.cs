@@ -57,6 +57,15 @@ public class GeneratedCodeTest
         Assert.Equal(6, MyLocale.GetAll(new CultureInfo("fr")).Count);
     }
 
+    [Fact]
+    public void TestGetAllCannotModifyTranslations()
+    {
+        var all = (System.Collections.Generic.IDictionary<string, string>)MyLocale.GetAll();
+
+        Assert.Throws<System.NotSupportedException>(() => all.Clear());
+        Assert.Equal("Neutral", MyLocale.TestKey);
+    }
+
      [Fact]
 
      public void TestStructuredLocale()

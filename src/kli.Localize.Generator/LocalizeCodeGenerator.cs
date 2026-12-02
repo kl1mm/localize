@@ -45,29 +45,44 @@ namespace kli.Localize.Generator
                         return (additionalText: pair.Left, hasNeutralCulture: hasNeutralCulture && !string.IsNullOrWhiteSpace(neutralCulture));
                     })
                     .Collect()
-                    .Select(static (additionalTextsWithNeutralCultureInfo, _) =>
-                    {
-                        return additionalTextsWithNeutralCultureInfo.GroupBy(at =>
-                            PathHelper.FileNameWithoutCulture(at.additionalText.Path));
-                    })
                     .Combine(configOptionsProvider)
                     .Combine(assemblyNameProvider);
-            
-            ctx.RegisterSourceOutput(additionalTextsWithOptionsAndAssemblyName, (spc, pipeline) =>
+
+            ctx.RegisterSourceOutput(additionalTextsWithOptionsAndAssemblyName, static (spc, pipeline) =>
             {
                 var assemblyName = pipeline.Right;
                 var optionsProvider = pipeline.Left.Right;
-                foreach (var additionalTexts in pipeline.Left.Left)
+                var files = pipeline.Left.Left;
+
+                foreach (var file in files.Where(static f => !PathHelper.TryGetFileNameWithoutCulture(f.additionalText.Path, out _)))
+                    DiagnosticsExtensions.ReportMissingCultureSuffix(spc.ReportDiagnostic, file.additionalText.Path);
+
+                // one class per folder and file name; equally named files in different folders stay separate
+                var localizations = files
+                    .Where(static f => PathHelper.TryGetFileNameWithoutCulture(f.additionalText.Path, out _))
+                    .GroupBy(static f => PathHelper.GroupKey(f.additionalText.Path), StringComparer.OrdinalIgnoreCase);
+
+                foreach (var additionalTexts in localizations)
                 {
+                    spc.CancellationToken.ThrowIfCancellationRequested();
+
+                    var firstFile = additionalTexts.First().additionalText;
                     if (!additionalTexts.First().hasNeutralCulture)
                     {
-                        var foo = optionsProvider.GetOptions(additionalTexts.First().additionalText).Keys;
-                        DiagnosticsExtensions.ReportMissingNeutralCulture(spc.ReportDiagnostic, additionalTexts.First().additionalText);
+                        DiagnosticsExtensions.ReportMissingNeutralCulture(spc.ReportDiagnostic, firstFile);
                         continue;
                     }
-                    var codeGenerator = new LocalizeCodeGeneratorCore();
+
+                    var namesResolver = new NamesResolver(firstFile, assemblyName, optionsProvider);
+                    var neutralCulture = namesResolver.ResolveNeutralCulture();
+                    if (!additionalTexts.Any(f => string.Equals(CultureData.GetCultureId(f.additionalText.Path), neutralCulture, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        DiagnosticsExtensions.ReportMissingNeutralCultureFile(spc.ReportDiagnostic, firstFile.Path, neutralCulture);
+                        continue;
+                    }
+
+                    var codeGenerator = new LocalizeCodeGeneratorCore(spc.ReportDiagnostic);
                     var translationReader = new JsonTranslationReader(spc.ReportDiagnostic);
-                    var namesResolver = new NamesResolver(additionalTexts.First().additionalText, assemblyName, optionsProvider);
                     var generatorData = new GeneratorDataBuilder(additionalTexts.Select(t => t.additionalText).ToList(), namesResolver, translationReader).Build();
                     spc.AddSource(generatorData.GeneratedFileName, codeGenerator.CreateClass(generatorData));
                 }

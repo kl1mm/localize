@@ -16,6 +16,8 @@ Add a [Nuget package](https://www.nuget.org/packages/kli.Localize/) reference to
 
 `<PackageReference Include="kli.Localize" Version="<version>" />`
 
+_Requires the .NET 10 SDK or newer (Roslyn 5.0) from version 3.0 on. Use version 2.x for older SDKs._
+
 ### Create \*.json files for your localized texts.
 
 Example:
@@ -81,15 +83,26 @@ namespace kli.Localize.Example.Localizations
     using System;
     using System.Globalization;
     using System.Collections.Generic;
+    using System.Collections.ObjectModel;
     using Translations = System.Collections.Generic.Dictionary<string, string>;
 
-    public sealed class Locale
+    ///<summary>Localizations from "Locale_de.json"</summary>
+    public sealed partial class Locale
     {
         private static readonly LocalizationProvider provider = new LocalizationProvider();
-        public static IDictionary<string, string> GetAll(CultureInfo cultureInfo = null) => provider.GetValues(cultureInfo ?? CultureInfo.CurrentUICulture);
+        /// <summary>
+        /// Retrieves all translations for the specified culture.
+        /// </summary>
+        /// <param name="cultureInfo">The culture for which translations are retrieved. Defaults to the current UI culture.</param>
+        /// <returns>A dictionary containing all translations for the specified culture.</returns>
+        public static IReadOnlyDictionary<string, string> GetAll(CultureInfo cultureInfo = null) => new ReadOnlyDictionary<string, string>(provider.GetValues(cultureInfo ?? CultureInfo.CurrentUICulture));
+        /// <summary>
+        /// Retrieves a localized string for the specified key and culture.
+        /// </summary>
+        /// <param name="key">The key of the string to retrieve.</param>
+        /// <param name="cultureInfo">The culture for which the string is retrieved. Defaults to the current UI culture.</param>
+        /// <returns>The localized string if found, traversing through parent cultures. Otherwise, the key itself.</returns>
         public static string GetString(string key, CultureInfo cultureInfo = null) => provider.GetValue(key, cultureInfo ?? CultureInfo.CurrentUICulture);
-        ///<summary>Similar to: Hallo Welt (German)</summary>
-        public static string MyText => provider.GetValue(nameof(MyText), CultureInfo.CurrentUICulture);
         private class LocalizationProvider
         {
             delegate bool SelectorFunc<T>(Translations translations, out T arg);
@@ -119,22 +132,48 @@ namespace kli.Localize.Example.Localizations
 
             private T TraverseCultures<T>(CultureInfo cultureInfo, SelectorFunc<T> selectorFunc)
             {
-                if (resources.TryGetValue(cultureInfo, out Translations translations))
+                for (var culture = cultureInfo;; culture = culture.Parent)
                 {
-                    if (selectorFunc(translations, out T result) || cultureInfo == CultureInfo.InvariantCulture)
+                    var isInvariant = culture.Name.Length == 0;
+                    if (resources.TryGetValue(culture.Name, out Translations translations) && (selectorFunc(translations, out T result) || isInvariant))
                         return result;
+                    if (isInvariant)
+                    {
+                        selectorFunc(new Translations(), out T fallback);
+                        return fallback;
+                    }
                 }
-
-                return TraverseCultures<T>(cultureInfo.Parent, selectorFunc);
             }
 
             private static readonly Translations invariant = new()
-            {{"MyText", "Hallo Welt (German)"}, };
+            {
+                {
+                    "MyText",
+                    "Hallo Welt (German)"
+                },
+            };
             private static readonly Translations en = new()
-            {{"MyText", "Hello World (English)"}, };
-            private static readonly Dictionary<CultureInfo, Translations> resources = new()
-            {{CultureInfo.InvariantCulture, invariant}, {new CultureInfo("en"), en}, };
+            {
+                {
+                    "MyText",
+                    "Hello World (English)"
+                },
+            };
+            private static readonly Dictionary<string, Translations> resources = new(StringComparer.OrdinalIgnoreCase)
+            {
+                {
+                    "",
+                    invariant
+                },
+                {
+                    "en",
+                    en
+                },
+            };
         }
+
+        ///<summary>Similar to: Hallo Welt (German)</summary>
+        public static string MyText => provider.GetValue("MyText", CultureInfo.CurrentUICulture);
     }
 }
 ```
